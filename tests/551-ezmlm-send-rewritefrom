@@ -31,31 +31,45 @@ grephdr Reply-To: 'test5@domain.example'
 
 rm -f "$DIR"/rewritefrom
 
-# yahoo.com has a p=reject policy, so implicitly gets
+# example.org has a p=reject policy, so implicitly gets
 # rewritefrom enabled:
 
-sendfrom 'test6@yahoo.com'
-grephdr From: "\"test6.yahoo.com via ${LIST}\" <${LIST}@${HOST}>$"
+sendfrom 'test6@example.org'
+grephdr From: "\"test6.example.org via ${LIST}\" <${LIST}@${HOST}>$"
 singlehdr Reply-To:
-grephdr Reply-To: 'test6@yahoo.com'
+grephdr Reply-To: 'test6@example.org'
 
-sendfrom '"My Name 7" <test7@yahoo.com>'
+sendfrom '"My Name 7" <test7@example.org>'
 grephdr From: "\"My Name 7 via ${LIST}\" <${LIST}@${HOST}>$"
 singlehdr Reply-To:
-grephdr Reply-To: '"My Name 7" <test7@yahoo.com>'
+grephdr Reply-To: '"My Name 7" <test7@example.org>'
 
-sendfrom 'My Name 8 <test8@yahoo.com>'
+sendfrom 'My Name 8 <test8@example.org>'
 grephdr From: "\"My Name 8 via ${LIST}\" <${LIST}@${HOST}>$"
 singlehdr Reply-To:
-grephdr Reply-To: 'My Name 8 <test8@yahoo.com>'
+grephdr Reply-To: 'My Name 8 <test8@example.org>'
 
-# github.com has a p=quarantine policy, so implicitly gets
-# rewritefrom enabled:
-
-sendfrom 'test6@github.com'
-grephdr From: "\"test6.github.com via ${LIST}\" <${LIST}@${HOST}>$"
-singlehdr Reply-To:
-grephdr Reply-To: 'test6@github.com'
+# No rewritefrom file: the DMARC policy decides. These use live DNS records.
+# dmarckeep/dmarcrewrite address
+dmarckeep() {
+  sendfrom "My Name 9 <$1>"
+  grephdr From: "My Name 9 <$1>"
+  ! grep -i '^Reply-To:' "$QQHDR" >/dev/null || fatal "$1: added Reply-To"
+}
+dmarcrewrite() {
+  sendfrom "My Name 9 <$1>"
+  grephdr From: "\"My Name 9 via ${LIST}\" <${LIST}@${HOST}>$"
+  singlehdr Reply-To:
+  grephdr Reply-To: "My Name 9 <$1>"
+}
+dmarckeep test9@domain.example		# no record
+dmarckeep test9@debian.org		# p=none
+dmarcrewrite test9@apache.org		# p=quarantine
+dmarcrewrite test9@cern.ch		# p=quarantine; sp=none is not for cern.ch itself
+dmarckeep test9@ezmlm-test.cern.ch	# inherits sp=none, not p=quarantine
+dmarcrewrite test9@ezmlm-test.github.com	# inherits sp=reject
+dmarcrewrite test9@a.b.apache.org	# inherits p=quarantine, there is no sp=
+dmarcrewrite test9@ezmlm-no-such-domain.gov	# np=reject, though sp=none
 
 touch "$DIR"/rewritefrom
 
